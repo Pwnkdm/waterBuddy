@@ -1,4 +1,5 @@
 import os
+import sys
 import ctypes
 import random
 from ctypes.wintypes import HWND
@@ -9,6 +10,15 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, Signal, QPropertyAnimation, QEasingCurve, QRect, QTimer, QUrl, QSize
 from PySide6.QtGui import QIcon, QColor, QFont, QAction, QPixmap, QMovie
+from PySide6.QtMultimedia import QSoundEffect
+
+def resource_path(relative_path):
+    """Get absolute path to resource, works for dev and for PyInstaller"""
+    try:
+        base_path = sys._MEIPASS
+    except Exception:
+        base_path = os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(base_path, relative_path)
 
 def apply_mica(hwnd):
     try:
@@ -52,6 +62,13 @@ class ReminderWindow(QWidget):
         # apply_mica(self.winId()) # Removed to keep it completely minimal and transparent
         self.animation = None
         self.pending_action = None
+
+        self.footsteps_sound = QSoundEffect(self)
+        footsteps_path = resource_path(os.path.join("assets", "footsteps.wav"))
+        if os.path.exists(footsteps_path):
+            self.footsteps_sound.setSource(QUrl.fromLocalFile(footsteps_path))
+            self.footsteps_sound.setVolume(1.0)
+            self.footsteps_sound.setLoopCount(-2)
 
     def setup_ui(self):
         self.setFixedSize(360, 420)
@@ -139,7 +156,7 @@ class ReminderWindow(QWidget):
         self.gif_label.setStyleSheet("background-color: transparent;")
         
         self.movie = None
-        gif_path = os.path.join(os.path.dirname(__file__), "assets", "buddy.gif")
+        gif_path = resource_path(os.path.join("assets", "buddy.gif"))
         if os.path.exists(gif_path):
             self.movie = QMovie(gif_path)
             
@@ -199,6 +216,7 @@ class ReminderWindow(QWidget):
         if self.movie:
             self.movie.setPaused(True)
         self.idle_timer.start(150)
+        self.footsteps_sound.stop()
 
     def _animate_idle(self):
         self.idle_offset += self.idle_direction
@@ -215,6 +233,8 @@ class ReminderWindow(QWidget):
         self.gif_label.setContentsMargins(0, 0, 0, 0)
         if self.movie:
             self.movie.setPaused(False)
+        if self.footsteps_sound.source().isValid():
+            self.footsteps_sound.play()
         # Wait 5 seconds for the walk away animation, then slide out
         self.finish_timer.start(5000)
 
@@ -243,6 +263,9 @@ class ReminderWindow(QWidget):
         self.setGeometry(start_x, start_y, width, height)
         self.setWindowOpacity(0.0)
         self.show()
+        
+        if self.footsteps_sound.source().isValid():
+            self.footsteps_sound.play()
         
         if self.movie:
             self.movie.start()
@@ -293,6 +316,7 @@ class ReminderWindow(QWidget):
         
         self.animation.finished.connect(self.hide)
         self.animation.finished.connect(lambda: self.movie.stop() if self.movie else None)
+        self.animation.finished.connect(self.footsteps_sound.stop)
         self.animation.finished.connect(self._execute_pending_action)
         self.animation.start()
 
@@ -315,7 +339,7 @@ class TrayIcon(QSystemTrayIcon):
         super().__init__(parent)
         self.manager = manager
         
-        icon_path = os.path.join(os.path.dirname(__file__), "assets", "icon.ico")
+        icon_path = resource_path(os.path.join("assets", "icon.ico"))
         if os.path.exists(icon_path):
             self.setIcon(QIcon(icon_path))
         else:

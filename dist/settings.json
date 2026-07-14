@@ -1,0 +1,5 @@
+{
+    "reminder_interval_min": 30,
+    "skip_interval_min": 5,
+    "is_paused": false
+}
