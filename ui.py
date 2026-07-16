@@ -6,7 +6,7 @@ from ctypes.wintypes import HWND
 from ctypes import c_int
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, 
-    QSystemTrayIcon, QMenu, QApplication, QGraphicsDropShadowEffect, QInputDialog
+    QSystemTrayIcon, QMenu, QApplication, QGraphicsDropShadowEffect, QInputDialog, QGraphicsOpacityEffect
 )
 from PySide6.QtCore import Qt, Signal, QPropertyAnimation, QEasingCurve, QRect, QTimer, QUrl, QSize
 from PySide6.QtGui import QIcon, QColor, QFont, QAction, QPixmap, QMovie
@@ -59,7 +59,7 @@ class ReminderWindow(QWidget):
         ]
         
         self.setup_ui()
-        # apply_mica(self.winId()) # Removed to keep it completely minimal and transparent
+        apply_mica(self.winId())
         self.animation = None
         self.pending_action = None
 
@@ -77,8 +77,9 @@ class ReminderWindow(QWidget):
         self.container.setObjectName("container")
         self.container.setStyleSheet("""
             #container {
-                background-color: transparent;
-                border: none;
+                background-color: rgba(25, 25, 30, 0.55);
+                border-radius: 24px;
+                border: 1px solid rgba(255, 255, 255, 0.1);
             }
         """)
 
@@ -103,7 +104,9 @@ class ReminderWindow(QWidget):
         container_layout.addWidget(self.title)
 
         # Buttons Layout
-        btn_layout = QHBoxLayout()
+        self.btn_container = QWidget()
+        btn_layout = QHBoxLayout(self.btn_container)
+        btn_layout.setContentsMargins(0, 0, 0, 0)
         btn_layout.setSpacing(16)
 
         self.btn_yes = QPushButton("Yes (Drank Water)")
@@ -147,7 +150,10 @@ class ReminderWindow(QWidget):
         btn_layout.addWidget(self.btn_skip)
         btn_layout.addStretch(1)
         
-        container_layout.addLayout(btn_layout)
+        self.btn_opacity_effect = QGraphicsOpacityEffect(self.btn_container)
+        self.btn_container.setGraphicsEffect(self.btn_opacity_effect)
+        
+        container_layout.addWidget(self.btn_container)
 
         # GIF Character
         self.gif_label = QLabel()
@@ -198,13 +204,22 @@ class ReminderWindow(QWidget):
         self.btn_yes.setEnabled(False)
         self.btn_skip.setEnabled(False)
         self.pending_action = self.yes_clicked
+        self._fade_out_buttons()
         self._trigger_resume()
 
     def on_skip(self):
         self.btn_yes.setEnabled(False)
         self.btn_skip.setEnabled(False)
         self.pending_action = self.skip_clicked
+        self._fade_out_buttons()
         self._trigger_resume()
+
+    def _fade_out_buttons(self):
+        self.btn_anim = QPropertyAnimation(self.btn_opacity_effect, b"opacity")
+        self.btn_anim.setDuration(300)
+        self.btn_anim.setStartValue(1.0)
+        self.btn_anim.setEndValue(0.0)
+        self.btn_anim.start()
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key_Escape:
@@ -239,6 +254,7 @@ class ReminderWindow(QWidget):
         self.finish_timer.start(5000)
 
     def show_animated(self):
+        self.btn_opacity_effect.setOpacity(1.0)
         self.btn_yes.setEnabled(True)
         self.btn_skip.setEnabled(True)
         self.pending_action = None
